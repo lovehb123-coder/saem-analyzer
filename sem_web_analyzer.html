@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>SEM 나노입자 측정기 (웹 버전)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#1a1a2e; --panel:#0d1117; --accent:#2E75B6; --green:#375623;
+    --red:#c00000; --text:#ffffff; --sub:#90caf9; --warn:#ffeb3b;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;}
+  .toolbar{background:var(--panel);padding:10px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid #222;}
+  button{background:#555;color:white;border:none;border-radius:6px;padding:8px 12px;font-size:13px;font-weight:bold;cursor:pointer;}
+  button:hover{filter:brightness(1.15);}
+  button:disabled{opacity:0.4;cursor:not-allowed;}
+  button.primary{background:var(--green);}
+  button.mode-active{background:var(--accent);}
+  button.danger{background:var(--red);}
+  input[type=number]{width:70px;background:#222;color:white;border:1px solid #444;border-radius:4px;padding:6px;}
+  #status{color:#4fc3f7;font-size:13px;margin-left:6px;}
+  .main{display:flex;height:calc(100vh - 56px);}
+  .canvasWrap{flex:1;background:var(--panel);display:flex;align-items:center;justify-content:center;position:relative;overflow:auto;}
+  #canvas{cursor:crosshair;max-width:100%;max-height:100%;}
+  #hint{position:absolute;color:#546e7a;font-size:18px;text-align:center;}
+  .sidebar{width:270px;background:var(--bg);padding:10px;overflow-y:auto;border-left:1px solid #222;}
+  .box{background:var(--panel);border:1px solid #333;border-radius:8px;padding:10px;margin-bottom:10px;}
+  .box h3{margin:0 0 8px;color:#4fc3f7;font-size:13px;}
+  .statrow{display:flex;justify-content:space-between;font-size:12px;padding:2px 0;color:#cfd8dc;}
+  .statrow b{color:white;}
+  .legend{font-size:12px;color:#b0bec5;line-height:1.6;}
+  .curmsg{color:var(--warn);font-size:12px;margin-top:8px;min-height:32px;}
+  #particleList{max-height:180px;overflow-y:auto;font-family:monospace;font-size:11px;color:#cfd8dc;}
+  #particleList div{padding:1px 0;}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button class="primary" id="btnPhoto">📂 원본 사진 열기</button>
+  <input type="file" id="filePhoto" accept="image/*" hidden>
+  <button id="btnMask" disabled>🎭 마스크 PNG 열기</button>
+  <input type="file" id="fileMask" accept="image/*" hidden>
+  <button id="btnOpenCellpose" style="background:#374151;">🌐 Cellpose 사이트 열기</button>
+  <span id="status">① 원본 사진을 먼저 열어주세요.</span>
+
+  <button id="btnView" class="mode-active">👆 클릭 제외</button>
+  <button id="btnLine">📏 수동 선 추가</button>
+  <span style="margin-left:10px;color:#90caf9;font-size:12px;">수동스케일(nm):</span>
+  <input type="number" id="manualScale">
+  <button class="danger" id="btnCalib">🔄 스케일 수동보정</button>
+
+  <div style="flex:1"></div>
+  <button id="btnUndo">↩ 취소</button>
+  <button id="btnSavePng" style="background:#1976D2;">💾 이미지 저장</button>
+  <button id="btnSaveXlsx" style="background:#1976D2;">📊 엑셀 저장</button>
+</div>
+
+<div class="main">
+  <div class="canvasWrap">
+    <canvas id="canvas" width="10" height="10"></canvas>
+    <div id="hint">📂 원본 사진을 먼저 열고, 🎭 마스크 PNG를 이어서 열어주세요.</div>
+  </div>
+  <div class="sidebar">
+    <div class="box">
+      <h3>실시간 통계</h3>
+      <div class="statrow"><span>입자 개수</span><b id="s_n">--</b></div>
+      <div class="statrow"><span>평균</span><b id="s_mean">--</b></div>
+      <div class="statrow"><span>표준편차</span><b id="s_sd">--</b></div>
+      <div class="statrow"><span>CV</span><b id="s_cv">--</b></div>
+      <div class="statrow"><span>최솟값</span><b id="s_min">--</b></div>
+      <div class="statrow"><span>최댓값</span><b id="s_max">--</b></div>
+      <div class="statrow"><span>D10</span><b id="s_d10">--</b></div>
+      <div class="statrow"><span>D50</span><b id="s_d50">--</b></div>
+      <div class="statrow"><span>D90</span><b id="s_d90">--</b></div>
+      <div class="statrow"><span>제외됨</span><b id="s_excluded">--</b></div>
+      <div class="statrow"><span>수동추가</span><b id="s_manual">--</b></div>
+    </div>
+    <div class="box legend">
+      범례: 빨강=자동검출(켜짐) · 회색=꺼짐 · 초록=수동추가<br><br>
+      빨간 입자를 클릭하면 꺼집니다.<br>
+      "수동 선 추가" 모드에서 놓친 입자를 드래그하면 추가됩니다.
+    </div>
+    <div class="box">
+      <h3>측정 목록</h3>
+      <div id="particleList"></div>
+    </div>
+    <div class="curmsg" id="curmsg"></div>
+  </div>
+</div>
+
+<script src="sem_web_analyzer.js"></script>
+</body>
+</html>
